@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Days Quiz</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh; padding: 20px; color: #333;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; color: #fff; padding: 30px 20px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.header .meta { font-size: 14px; opacity: 0.9; }
+.progress-bar { background: rgba(255,255,255,0.3); border-radius: 10px; height: 8px; margin: 20px 0; overflow: hidden; }
+.progress-fill { background: #fff; height: 100%; width: 0%; transition: width 0.4s ease; border-radius: 10px; }
+.question { background: #fff; border-radius: 16px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.question.active { display: block; }
+.q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #888; }
+.q-number { font-weight: 600; color: #667eea; }
+.q-text { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 25px; color: #222; }
+.options { display: flex; flex-direction: column; gap: 12px; }
+.option-wrapper { display: flex; flex-direction: column; }
+.option {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  border: 2px solid #e8e8e8; border-radius: 12px; background: #fafafa;
+  cursor: pointer; transition: all 0.2s; text-align: left; font-size: 15px; width: 100%;
+}
+[dir="rtl"] .option { text-align: right; flex-direction: row-reverse; }
+.option:hover:not(.disabled) { border-color: #667eea; background: #f5f3ff; }
+.option.selected { border-color: #667eea; background: #ede9fe; }
+.option.correct { border-color: #22c55e; background: #dcfce7; }
+.option.incorrect { border-color: #ef4444; background: #fee2e2; }
+.option.disabled { cursor: default; }
+.option.show-correct { border-color: #22c55e; background: #dcfce7; }
+.opt-label {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #e8e8e8;
+  font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.option.selected .opt-label { background: #667eea; color: #fff; }
+.option.correct .opt-label { background: #22c55e; color: #fff; }
+.option.incorrect .opt-label { background: #ef4444; color: #fff; }
+.option.show-correct .opt-label { background: #22c55e; color: #fff; }
+.opt-text { padding-top: 5px; line-height: 1.5; }
+
+/* Individual option feedback */
+.option-feedback {
+  margin: 8px 0 4px 46px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[dir="rtl"] .option-feedback { margin-left: 0; margin-right: 46px; }
+.option-feedback.correct-feedback {
+  background: #dcfce7;
+  border-left: 3px solid #22c55e;
+}
+.option-feedback.incorrect-feedback {
+  background: #fef3f2;
+  border-left: 3px solid #fca5a5;
+}
+[dir="rtl"] .option-feedback.correct-feedback,
+[dir="rtl"] .option-feedback.incorrect-feedback {
+  border-left: none;
+  border-right: 3px solid;
+}
+[dir="rtl"] .option-feedback.correct-feedback { border-right-color: #22c55e; }
+[dir="rtl"] .option-feedback.incorrect-feedback { border-right-color: #fca5a5; }
+.feedback-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback-status.correct { color: #166534; }
+.feedback-status.incorrect { color: #991b1b; }
+.feedback-rationale { color: #444; }
+
+/* Hint box */
+.hint-box {
+  margin: 12px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+.hint-toggle {
+  width: 100%;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #92400e;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint-toggle:hover { background: #fef3c7; }
+.hint-content {
+  padding: 0 16px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s, padding 0.3s;
+  font-size: 14px;
+  color: #78350f;
+  line-height: 1.5;
+}
+.hint-box.show .hint-content {
+  padding: 0 16px 12px;
+  max-height: 200px;
+}
+
+.next-btn {
+  margin-top: 20px; width: 100%; padding: 14px;
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none;
+  border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.4); }
+.hidden { display: none !important; }
+.results { background: #fff; border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.results.active { display: block; }
+.results h2 { font-size: 28px; margin-bottom: 10px; color: #333; }
+.results .score { font-size: 64px; font-weight: 700; color: #667eea; margin: 20px 0; }
+.results .score-text { font-size: 18px; color: #666; margin-bottom: 30px; }
+.restart-btn {
+  padding: 14px 40px; background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+
+/* Math CSS */
+.math, .math-block { font-family: "Cambria Math", "Times New Roman", Times, serif; font-style: italic; }
+.math-block { display: block; text-align: center; margin: 10px 0; font-size: 110%; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; }
+.frac-num { border-bottom: 1px solid currentColor; padding: 0 4px 2px; line-height: 1.2; }
+.frac-den { padding: 2px 4px 0; line-height: 1.2; }
+.sqrt { white-space: nowrap; }
+.sqrt-content { border-top: 1px solid currentColor; padding: 0 3px; margin-left: 2px; }
+sup, sub { font-size: 0.75em; }
+sup { vertical-align: super; }
+sub { vertical-align: sub; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Days Quiz</h1>
+    <div class="meta">10 questions</div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+  <div id="quiz-container">
+        <div class="question" data-index="0">
+          <div class="q-header">
+            <span class="q-number">Question 1</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">If today is Tuesday, which day will it be in two days' time?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Consider the day that follows the day after Tuesday.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Advancing two positions in the weekly sequence from Tuesday leads directly to this day.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Thursday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Advancing two positions in the weekly sequence from Tuesday leads directly to this day.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This day precedes Tuesday in the weekly cycle rather than following it.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day precedes Tuesday in the weekly cycle rather than following it.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This day occurs only one day after Tuesday, rather than the two days specified.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Wednesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day occurs only one day after Tuesday, rather than the two days specified.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This would be three days after Tuesday, exceeding the requested count.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be three days after Tuesday, exceeding the requested count.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="1">
+          <div class="q-header">
+            <span class="q-number">Question 2</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">Which day occurs immediately after the day that follows Friday?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about the day that comes two days after Friday.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Since Saturday follows Friday, the next day in the sequence is the final day of the week.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Since Saturday follows Friday, the next day in the sequence is the final day of the week.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This day precedes Friday and does not fit the forward-moving sequence.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Thursday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day precedes Friday and does not fit the forward-moving sequence.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This would be three days after Friday, representing the start of a new cycle.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be three days after Friday, representing the start of a new cycle.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is the day that follows Friday, but the question asks for the day after that.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Saturday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the day that follows Friday, but the question asks for the day after that.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="2">
+          <div class="q-header">
+            <span class="q-number">Question 3</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">If yesterday was Wednesday, which day is it today?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Identify the day that immediately follows Wednesday in the weekly sequence.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="There are several days between Monday and the day specified as yesterday.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">There are several days between Monday and the day specified as yesterday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="In the standard order of the week, this day follows the day mentioned as yesterday.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Thursday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">In the standard order of the week, this day follows the day mentioned as yesterday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="If today were Friday, yesterday would have been Thursday, not Wednesday.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If today were Friday, yesterday would have been Thursday, not Wednesday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This day would make Wednesday 'tomorrow' rather than 'yesterday'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Tuesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day would make Wednesday 'tomorrow' rather than 'yesterday'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="3">
+          <div class="q-header">
+            <span class="q-number">Question 4</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">Which day follows Monday in the standard sequence of the week?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Recall the second day in the names of the seven-day cycle.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="This is the second day of the traditional working week, positioned right after the first.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Tuesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the second day of the traditional working week, positioned right after the first.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This day is the one that comes before the start of the new week.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is the one that comes before the start of the new week.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This day is two steps ahead of Monday in the progression of the week.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Wednesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is two steps ahead of Monday in the progression of the week.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This day is part of the weekend and occurs much later in the weekly cycle.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Saturday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is part of the weekend and occurs much later in the weekly cycle.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="4">
+          <div class="q-header">
+            <span class="q-number">Question 5</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">If tomorrow is Sunday, which day was it yesterday?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">First, determine what day today is if Sunday is tomorrow.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="If tomorrow is Sunday, today must be Saturday, meaning the previous day was this one.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If tomorrow is Sunday, today must be Saturday, meaning the previous day was this one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is the day that represents 'today' in this scenario, not 'yesterday'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Saturday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the day that represents 'today' in this scenario, not 'yesterday'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This day would be two days after Sunday, not the day before the day before Sunday.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day would be two days after Sunday, not the day before the day before Sunday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This would be two days before Saturday, but the calculation requires moving back from today.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Thursday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be two days before Saturday, but the calculation requires moving back from today.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="5">
+          <div class="q-header">
+            <span class="q-number">Question 6</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">Which of the following days is the one that comes before Tuesday?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think of the day that marks the start of the typical school or work week.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This day is the one that follows Tuesday rather than preceding it.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Wednesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is the one that follows Tuesday rather than preceding it.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="While it comes before Monday, it is not the day immediately prior to Tuesday.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">While it comes before Monday, it is not the day immediately prior to Tuesday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This day is located two days after Tuesday in the standard order.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Thursday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is located two days after Tuesday in the standard order.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="This day serves as the transition from the weekend to the beginning of the new week.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day serves as the transition from the weekend to the beginning of the new week.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="6">
+          <div class="q-header">
+            <span class="q-number">Question 7</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">In a standard seven-day cycle, which day is situated between Tuesday and Thursday?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Consider the day often nicknamed 'hump day' due to its position in the week.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This day follows Thursday and is not positioned between the two mentioned days.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day follows Thursday and is not positioned between the two mentioned days.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="This day is centrally located between the second and fourth days of the week.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Wednesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is centrally located between the second and fourth days of the week.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This day comes before the sequence of Tuesday and Thursday begins.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day comes before the sequence of Tuesday and Thursday begins.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is the final day of the cycle and is far removed from the Tuesday-Thursday gap.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the final day of the cycle and is far removed from the Tuesday-Thursday gap.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="7">
+          <div class="q-header">
+            <span class="q-number">Question 8</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">If today is Thursday, what day was it three days ago?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Subtract three days from the fourth day of the week.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is only two days prior to Thursday.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Tuesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is only two days prior to Thursday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This day occurs after Thursday, while the question asks for a past date.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day occurs after Thursday, while the question asks for a past date.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="Counting back three intervals from Thursday (Wednesday, Tuesday, then the third) arrives here.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Counting back three intervals from Thursday (Wednesday, Tuesday, then the third) arrives here.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This would be four days before Thursday in the weekly cycle.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be four days before Thursday in the weekly cycle.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="8">
+          <div class="q-header">
+            <span class="q-number">Question 9</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">Which day comes after Saturday but before Monday?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Identify the day that concludes the weekend.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This day follows Monday, placing it outside the range requested.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Tuesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day follows Monday, placing it outside the range requested.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This day is several steps past the Monday deadline.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Wednesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day is several steps past the Monday deadline.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="This day acts as the bridge between the end of one week and the start of the next.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day acts as the bridge between the end of one week and the start of the next.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This day precedes Saturday and is not within the specified timeframe.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This day precedes Saturday and is not within the specified timeframe.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="9">
+          <div class="q-header">
+            <span class="q-number">Question 10</span>
+            <span class="q-of">/ 10</span>
+          </div>
+          <div class="q-text">If the day after tomorrow is Wednesday, what day is it today?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Determine the day that is two positions before Wednesday in the calendar.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="If today were Sunday, the day after tomorrow would be Tuesday.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Sunday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If today were Sunday, the day after tomorrow would be Tuesday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="If today were Tuesday, the day after tomorrow would be Thursday.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Tuesday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If today were Tuesday, the day after tomorrow would be Thursday.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="If Wednesday is two days away, tomorrow is Tuesday, making today the start of the week.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Monday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If Wednesday is two days away, tomorrow is Tuesday, making today the start of the week.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="If today were Friday, the day after tomorrow would be Sunday.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Friday</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If today were Friday, the day after tomorrow would be Sunday.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      </div>
+  <div class="results" id="results">
+    <h2>Quiz Complete!</h2>
+    <div class="score" id="score">0%</div>
+    <div class="score-text" id="score-text"></div>
+    <button class="restart-btn" onclick="restart()">Try Again</button>
+  </div>
+</div>
+<script>
+const quizData = [{"question":"If today is Tuesday, which day will it be in two days' time?","hint":"Consider the day that follows the day after Tuesday.","options":[{"label":"A","text":"Thursday","isCorrect":true,"rationale":"Advancing two positions in the weekly sequence from Tuesday leads directly to this day."},{"label":"B","text":"Monday","isCorrect":false,"rationale":"This day precedes Tuesday in the weekly cycle rather than following it."},{"label":"C","text":"Wednesday","isCorrect":false,"rationale":"This day occurs only one day after Tuesday, rather than the two days specified."},{"label":"D","text":"Friday","isCorrect":false,"rationale":"This would be three days after Tuesday, exceeding the requested count."}]},{"question":"Which day occurs immediately after the day that follows Friday?","hint":"Think about the day that comes two days after Friday.","options":[{"label":"A","text":"Sunday","isCorrect":true,"rationale":"Since Saturday follows Friday, the next day in the sequence is the final day of the week."},{"label":"B","text":"Thursday","isCorrect":false,"rationale":"This day precedes Friday and does not fit the forward-moving sequence."},{"label":"C","text":"Monday","isCorrect":false,"rationale":"This would be three days after Friday, representing the start of a new cycle."},{"label":"D","text":"Saturday","isCorrect":false,"rationale":"This is the day that follows Friday, but the question asks for the day after that."}]},{"question":"If yesterday was Wednesday, which day is it today?","hint":"Identify the day that immediately follows Wednesday in the weekly sequence.","options":[{"label":"A","text":"Monday","isCorrect":false,"rationale":"There are several days between Monday and the day specified as yesterday."},{"label":"B","text":"Thursday","isCorrect":true,"rationale":"In the standard order of the week, this day follows the day mentioned as yesterday."},{"label":"C","text":"Friday","isCorrect":false,"rationale":"If today were Friday, yesterday would have been Thursday, not Wednesday."},{"label":"D","text":"Tuesday","isCorrect":false,"rationale":"This day would make Wednesday 'tomorrow' rather than 'yesterday'."}]},{"question":"Which day follows Monday in the standard sequence of the week?","hint":"Recall the second day in the names of the seven-day cycle.","options":[{"label":"A","text":"Tuesday","isCorrect":true,"rationale":"This is the second day of the traditional working week, positioned right after the first."},{"label":"B","text":"Sunday","isCorrect":false,"rationale":"This day is the one that comes before the start of the new week."},{"label":"C","text":"Wednesday","isCorrect":false,"rationale":"This day is two steps ahead of Monday in the progression of the week."},{"label":"D","text":"Saturday","isCorrect":false,"rationale":"This day is part of the weekend and occurs much later in the weekly cycle."}]},{"question":"If tomorrow is Sunday, which day was it yesterday?","hint":"First, determine what day today is if Sunday is tomorrow.","options":[{"label":"A","text":"Friday","isCorrect":true,"rationale":"If tomorrow is Sunday, today must be Saturday, meaning the previous day was this one."},{"label":"B","text":"Saturday","isCorrect":false,"rationale":"This is the day that represents 'today' in this scenario, not 'yesterday'."},{"label":"C","text":"Monday","isCorrect":false,"rationale":"This day would be two days after Sunday, not the day before the day before Sunday."},{"label":"D","text":"Thursday","isCorrect":false,"rationale":"This would be two days before Saturday, but the calculation requires moving back from today."}]},{"question":"Which of the following days is the one that comes before Tuesday?","hint":"Think of the day that marks the start of the typical school or work week.","options":[{"label":"A","text":"Wednesday","isCorrect":false,"rationale":"This day is the one that follows Tuesday rather than preceding it."},{"label":"B","text":"Sunday","isCorrect":false,"rationale":"While it comes before Monday, it is not the day immediately prior to Tuesday."},{"label":"C","text":"Thursday","isCorrect":false,"rationale":"This day is located two days after Tuesday in the standard order."},{"label":"D","text":"Monday","isCorrect":true,"rationale":"This day serves as the transition from the weekend to the beginning of the new week."}]},{"question":"In a standard seven-day cycle, which day is situated between Tuesday and Thursday?","hint":"Consider the day often nicknamed 'hump day' due to its position in the week.","options":[{"label":"A","text":"Friday","isCorrect":false,"rationale":"This day follows Thursday and is not positioned between the two mentioned days."},{"label":"B","text":"Wednesday","isCorrect":true,"rationale":"This day is centrally located between the second and fourth days of the week."},{"label":"C","text":"Monday","isCorrect":false,"rationale":"This day comes before the sequence of Tuesday and Thursday begins."},{"label":"D","text":"Sunday","isCorrect":false,"rationale":"This is the final day of the cycle and is far removed from the Tuesday-Thursday gap."}]},{"question":"If today is Thursday, what day was it three days ago?","hint":"Subtract three days from the fourth day of the week.","options":[{"label":"A","text":"Tuesday","isCorrect":false,"rationale":"This is only two days prior to Thursday."},{"label":"B","text":"Friday","isCorrect":false,"rationale":"This day occurs after Thursday, while the question asks for a past date."},{"label":"C","text":"Monday","isCorrect":true,"rationale":"Counting back three intervals from Thursday (Wednesday, Tuesday, then the third) arrives here."},{"label":"D","text":"Sunday","isCorrect":false,"rationale":"This would be four days before Thursday in the weekly cycle."}]},{"question":"Which day comes after Saturday but before Monday?","hint":"Identify the day that concludes the weekend.","options":[{"label":"A","text":"Tuesday","isCorrect":false,"rationale":"This day follows Monday, placing it outside the range requested."},{"label":"B","text":"Wednesday","isCorrect":false,"rationale":"This day is several steps past the Monday deadline."},{"label":"C","text":"Sunday","isCorrect":true,"rationale":"This day acts as the bridge between the end of one week and the start of the next."},{"label":"D","text":"Friday","isCorrect":false,"rationale":"This day precedes Saturday and is not within the specified timeframe."}]},{"question":"If the day after tomorrow is Wednesday, what day is it today?","hint":"Determine the day that is two positions before Wednesday in the calendar.","options":[{"label":"A","text":"Sunday","isCorrect":false,"rationale":"If today were Sunday, the day after tomorrow would be Tuesday."},{"label":"B","text":"Tuesday","isCorrect":false,"rationale":"If today were Tuesday, the day after tomorrow would be Thursday."},{"label":"C","text":"Monday","isCorrect":true,"rationale":"If Wednesday is two days away, tomorrow is Tuesday, making today the start of the week."},{"label":"D","text":"Friday","isCorrect":false,"rationale":"If today were Friday, the day after tomorrow would be Sunday."}]}];
+const tr = {"correct":"Correct!","incorrect":"Incorrect","next":"Next Question →","seeResults":"See Results","complete":"Quiz Complete!","scoreText":"You got {correct} out of {total} correct","tryAgain":"Try Again","rightAnswer":"Right answer","notQuite":"Not quite"};
+let currentQ = 0, correctCount = 0, answered = false;
+
+function init() {
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === 0));
+  updateProgress();
+  document.querySelectorAll('.option').forEach(opt => opt.addEventListener('click', () => selectOption(opt)));
+  document.querySelectorAll('.next-btn').forEach(btn => btn.addEventListener('click', nextQuestion));
+}
+
+function selectOption(opt) {
+  if (answered) return;
+  answered = true;
+  const q = opt.closest('.question');
+  const options = q.querySelectorAll('.option');
+  const nextBtn = q.querySelector('.next-btn');
+  const isCorrect = opt.dataset.correct === 'true';
+  
+  // Mark all options as disabled
+  options.forEach(o => o.classList.add('disabled'));
+  
+  // Style selected option
+  opt.classList.add('selected', isCorrect ? 'correct' : 'incorrect');
+  
+  // Show correct answer if wrong
+  if (!isCorrect) {
+    const correctOpt = [...options].find(o => o.dataset.correct === 'true');
+    if (correctOpt) correctOpt.classList.add('show-correct');
+  }
+  
+  if (isCorrect) correctCount++;
+  
+  // Show feedback for ALL options that have rationale
+  options.forEach(o => {
+    const wrapper = o.closest('.option-wrapper');
+    const feedback = wrapper.querySelector('.option-feedback');
+    const rationale = o.dataset.rationale;
+    const isThisCorrect = o.dataset.correct === 'true';
+    
+    if (rationale && rationale.trim()) {
+      feedback.classList.remove('hidden');
+      feedback.classList.add(isThisCorrect ? 'correct-feedback' : 'incorrect-feedback');
+      
+      const statusEl = feedback.querySelector('.feedback-status');
+      statusEl.className = 'feedback-status ' + (isThisCorrect ? 'correct' : 'incorrect');
+      statusEl.innerHTML = isThisCorrect 
+        ? '✓ ' + tr.rightAnswer
+        : '✗ ' + tr.notQuite;
+    }
+  });
+  
+  nextBtn.classList.remove('hidden');
+  if (currentQ === quizData.length - 1) nextBtn.textContent = tr.seeResults;
+}
+
+function nextQuestion() {
+  answered = false;
+  currentQ++;
+  if (currentQ >= quizData.length) { showResults(); return; }
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === currentQ));
+  updateProgress();
+}
+
+function updateProgress() {
+  document.querySelector('.progress-fill').style.width = (currentQ / quizData.length * 100) + '%';
+}
+
+function showResults() {
+  document.querySelectorAll('.question').forEach(q => q.classList.remove('active'));
+  document.getElementById('results').classList.add('active');
+  const pct = Math.round((correctCount / quizData.length) * 100);
+  document.getElementById('score').textContent = pct + '%';
+  document.getElementById('score-text').textContent = tr.scoreText.replace('{correct}', correctCount).replace('{total}', quizData.length);
+  document.querySelector('.progress-fill').style.width = '100%';
+}
+
+function restart() {
+  currentQ = 0; correctCount = 0; answered = false;
+  document.getElementById('results').classList.remove('active');
+  document.querySelectorAll('.question').forEach((q, i) => {
+    q.classList.toggle('active', i === 0);
+    q.querySelectorAll('.option').forEach(o => o.classList.remove('selected', 'correct', 'incorrect', 'disabled', 'show-correct'));
+    q.querySelectorAll('.option-feedback').forEach(f => {
+      f.classList.add('hidden');
+      f.classList.remove('correct-feedback', 'incorrect-feedback');
+    });
+    const btn = q.querySelector('.next-btn');
+    btn.classList.add('hidden');
+    btn.textContent = tr.next;
+  });
+  updateProgress();
+}
+
+init();
+</script>
+</body>
+</html>
